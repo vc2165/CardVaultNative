@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.outlined.Lock
@@ -222,10 +223,11 @@ private fun Summary(st: AppState) {
                     Text("Turn on reminders", color = Accent, fontSize = 13.sp)
                 }
             }
-            DueGroup("Bill generated · yet to pay", billed, Warn) { c, d -> DueRow(st, c, d, DueState.BILLED) }
+            DueGroup("Billed · to pay", billed, Warn) { c, d -> DueRow(st, c, d, DueState.BILLED) }
             DueGroup("Not billed yet", notBilled, Muted) { c, d -> DueRow(st, c, d, DueState.NOT_BILLED) }
-            DueGroup("Paid", paidList, Ok) { c, d -> DueRow(st, c, d, DueState.PAID) }
-            Spacer(Modifier.height(6.dp))
+            DueGroup("Paid", paidList, Ok, collapsible = true) { c, d -> DueRow(st, c, d, DueState.PAID) }
+            Muted2Hint()
+            Spacer(Modifier.height(4.dp))
         }
         // Expiring
         val expiring = v.cards.filter { it.expiryStatus() != null }
@@ -270,66 +272,78 @@ private fun Stat(k: String, value: String, sub: String?, modifier: Modifier, onC
 }
 
 @Composable
-private fun DueGroup(title: String, list: List<Pair<Card, java.time.LocalDate>>, color: androidx.compose.ui.graphics.Color, row: @Composable (Card, java.time.LocalDate) -> Unit) {
+private fun DueGroup(
+    title: String, list: List<Pair<Card, java.time.LocalDate>>, color: androidx.compose.ui.graphics.Color,
+    collapsible: Boolean = false, row: @Composable (Card, java.time.LocalDate) -> Unit,
+) {
     if (list.isEmpty()) return
-    // Section label lined up with the card names below it
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(!collapsible) }
     Row(
-        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().then(if (collapsible) Modifier.clickable { open = !open } else Modifier)
+            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.foundation.layout.Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
-        Spacer(Modifier.width(8.dp))
-        Text(title, color = color, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Text("${list.size}", color = Muted, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+        Text(title.uppercase(), color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.7.sp)
+        Spacer(Modifier.width(6.dp))
+        Text("${list.size}", color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = .12f)).padding(horizontal = 6.dp, vertical = 1.dp))
+        Spacer(Modifier.weight(1f))
+        if (collapsible) Text(if (open) "Hide" else "Show", color = Muted, fontSize = 12.sp)
     }
-    list.forEachIndexed { i, (c, d) ->
-        if (i > 0) androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 14.dp, end = 14.dp), color = Line.copy(alpha = .6f))
-        row(c, d)
+    androidx.compose.animation.AnimatedVisibility(open) {
+        Column { list.forEach { (c, d) -> row(c, d) } }
     }
 }
 
+@Composable
+private fun Muted2Hint() = Text("Tap ○ to mark a bill paid", color = Muted.copy(alpha = .8f), fontSize = 11.sp,
+    modifier = Modifier.padding(start = 14.dp, top = 4.dp))
+
+/** Compact row: card name with one detail line, a small "days left" tag, and a round tick to mark paid. */
 @Composable
 private fun DueRow(st: AppState, c: Card, d: java.time.LocalDate, state: DueState) {
     val n = daysUntil(d)
     val paid = state == DueState.PAID
     val soon = state == DueState.BILLED && n <= DUE_SOON_DAYS
     val bill = billDateFor(c, d)
-    val line1 = when (state) {
+    val detail = when (state) {
+        DueState.BILLED -> (bill?.let { "Billed ${fmtDate(it)} · " } ?: "") + "due ${fmtDate(d)}"
+        DueState.NOT_BILLED -> "Bill ${bill?.let { fmtDate(it) } ?: ""} · due ${fmtDate(d)}"
         DueState.PAID -> "Next due ${occurrence(c.dueDay, 1)?.let { fmtDate(it) } ?: ""}"
-        DueState.BILLED -> "Due ${fmtDate(d)} · ${rel(n)}"
-        DueState.NOT_BILLED -> "Bill on ${bill?.let { fmtDate(it) } ?: ""}"
-    }
-    val line2 = when (state) {
-        DueState.BILLED -> bill?.let { "Billed ${fmtDate(it)}" }
-        DueState.NOT_BILLED -> "Due ${fmtDate(d)}"
-        DueState.PAID -> null
     }
     Row(
-        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(
-                c.name() + if (c.last4().isNotEmpty()) "  ··" + c.last4() else "",
-                color = TextC, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-            Text(
-                line1, color = if (soon) Warn else Muted, fontSize = 13.sp,
-                fontWeight = if (soon) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1,
-            )
-            if (line2 != null) Text(line2, color = Muted, fontSize = 12.sp, maxLines = 1)
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(c.name(), color = if (paid) Muted else TextC, fontSize = 14.5.sp, fontWeight = FontWeight.Medium,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (c.last4().isNotEmpty()) Text("  ··" + c.last4(), color = Muted, fontSize = 13.sp, maxLines = 1)
+            }
+            Text(detail, color = Muted, fontSize = 12.sp, maxLines = 1)
         }
-        // Same width for every button so they line up in one column
-        Text(
-            if (paid) "✓ Paid" else "Mark paid",
-            color = if (paid) Ok else TextC, fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.width(98.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (paid) Ok.copy(alpha = .12f) else Panel2)
-                .border(1.dp, if (paid) Ok.copy(alpha = .4f) else Line, RoundedCornerShape(10.dp))
-                .clickable { togglePaid(st, c) }.padding(vertical = 8.dp),
-        )
+        if (!paid) {
+            val tag = when (n) { 0 -> "Today"; 1 -> "Tomorrow"; else -> "${n}d" }
+            val tc = if (soon) Warn else Muted
+            Text(tag, color = tc, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(tc.copy(alpha = if (soon) .14f else .08f)).padding(horizontal = 9.dp, vertical = 3.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        // round tick: empty = not paid, filled green = paid
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(34.dp).clip(RoundedCornerShape(50)).clickable { togglePaid(st, c) },
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(24.dp).clip(RoundedCornerShape(50))
+                    .background(if (paid) Ok else androidx.compose.ui.graphics.Color.Transparent)
+                    .border(1.6.dp, if (paid) Ok else Line, RoundedCornerShape(50)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (paid) Icon(Icons.Filled.Check, "Paid", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(16.dp))
+            }
+        }
     }
 }
 
