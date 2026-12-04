@@ -252,6 +252,26 @@ fun runwayFor(c: Card, p: LocalDate): Runway? {
 fun Vault.runwayRank(p: LocalDate): List<Runway> =
     cards.mapNotNull { runwayFor(it, p) }.sortedWith(compareByDescending<Runway> { it.days }.thenBy { it.card.name() })
 
+/** The statement (bill) date that belongs to [due]: the last statement day before that due date. */
+fun billDateFor(c: Card, due: LocalDate): LocalDate? {
+    if (c.statementDay <= 0) return null
+    var b = atDay(due.year, due.monthValue - 1, c.statementDay)
+    if (!b.isBefore(due)) b = atDay(due.year, due.monthValue - 2, c.statementDay)
+    return b
+}
+
+/** Bill generated (statement date reached, not paid), not billed yet, or paid. Cards without a statement day count as billed. */
+enum class DueState { BILLED, NOT_BILLED, PAID }
+
+fun Vault.dueState(c: Card, due: LocalDate): DueState = when {
+    isPaid(c, due) -> DueState.PAID
+    billDateFor(c, due)?.isAfter(today()) == true -> DueState.NOT_BILLED
+    else -> DueState.BILLED
+}
+
+/** Due dates this close (in days) are highlighted. */
+const val DUE_SOON_DAYS = 5
+
 /* ---------- Vault helpers ---------- */
 
 fun Vault.isPaid(c: Card, d: LocalDate): Boolean = meta.paid[c.id] == d.toString()
