@@ -272,42 +272,63 @@ private fun Stat(k: String, value: String, sub: String?, modifier: Modifier, onC
 @Composable
 private fun DueGroup(title: String, list: List<Pair<Card, java.time.LocalDate>>, color: androidx.compose.ui.graphics.Color, row: @Composable (Card, java.time.LocalDate) -> Unit) {
     if (list.isEmpty()) return
-    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title.uppercase(), color = color, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, modifier = Modifier.weight(1f))
-        Text("${list.size}", color = Muted, fontSize = 12.sp)
+    // Section label lined up with the card names below it
+    Row(
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.layout.Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
+        Spacer(Modifier.width(8.dp))
+        Text(title, color = color, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text("${list.size}", color = Muted, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
     }
-    list.forEach { (c, d) -> row(c, d) }
+    list.forEachIndexed { i, (c, d) ->
+        if (i > 0) androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 14.dp, end = 14.dp), color = Line.copy(alpha = .6f))
+        row(c, d)
+    }
 }
 
 @Composable
 private fun DueRow(st: AppState, c: Card, d: java.time.LocalDate, state: DueState) {
     val n = daysUntil(d)
     val paid = state == DueState.PAID
-    val soon = !paid && n <= DUE_SOON_DAYS
+    val soon = state == DueState.BILLED && n <= DUE_SOON_DAYS
     val bill = billDateFor(c, d)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Row {
-                Text(c.name(), color = TextC, fontSize = 15.sp)
-                if (c.last4().isNotEmpty()) Text(" ··" + c.last4(), color = Muted, fontSize = 15.sp)
-            }
+    val line1 = when (state) {
+        DueState.PAID -> "Next due ${occurrence(c.dueDay, 1)?.let { fmtDate(it) } ?: ""}"
+        DueState.BILLED -> "Due ${fmtDate(d)} · ${rel(n)}"
+        DueState.NOT_BILLED -> "Bill on ${bill?.let { fmtDate(it) } ?: ""}"
+    }
+    val line2 = when (state) {
+        DueState.BILLED -> bill?.let { "Billed ${fmtDate(it)}" }
+        DueState.NOT_BILLED -> "Due ${fmtDate(d)}"
+        DueState.PAID -> null
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
-                when (state) {
-                    DueState.PAID -> "Paid · next due ${occurrence(c.dueDay, 1)?.let { fmtDate(it) } ?: ""}"
-                    DueState.BILLED -> "Due ${fmtDate(d)} · ${rel(n)}" + (bill?.let { " · billed ${fmtDate(it)}" } ?: "")
-                    DueState.NOT_BILLED -> "Bill on ${bill?.let { fmtDate(it) } ?: ""} · due ${fmtDate(d)}"
-                },
-                color = if (soon && state == DueState.BILLED) Warn else Muted, fontSize = 13.sp,
-                fontWeight = if (soon && state == DueState.BILLED) FontWeight.SemiBold else FontWeight.Normal,
+                c.name() + if (c.last4().isNotEmpty()) "  ··" + c.last4() else "",
+                color = TextC, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
+            Text(
+                line1, color = if (soon) Warn else Muted, fontSize = 13.sp,
+                fontWeight = if (soon) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1,
+            )
+            if (line2 != null) Text(line2, color = Muted, fontSize = 12.sp, maxLines = 1)
         }
+        // Same width for every button so they line up in one column
         Text(
             if (paid) "✓ Paid" else "Mark paid",
             color = if (paid) Ok else TextC, fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp))
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.width(98.dp).clip(RoundedCornerShape(10.dp))
                 .background(if (paid) Ok.copy(alpha = .12f) else Panel2)
                 .border(1.dp, if (paid) Ok.copy(alpha = .4f) else Line, RoundedCornerShape(10.dp))
-                .clickable { togglePaid(st, c) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                .clickable { togglePaid(st, c) }.padding(vertical = 8.dp),
         )
     }
 }
