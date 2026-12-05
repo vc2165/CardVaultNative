@@ -225,7 +225,7 @@ private fun Summary(st: AppState) {
             }
             DueGroup("Billed · to pay", billed, Warn) { c, d -> DueRow(st, c, d, DueState.BILLED) }
             DueGroup("Not billed yet", notBilled, Muted) { c, d -> DueRow(st, c, d, DueState.NOT_BILLED) }
-            DueGroup("Paid", paidList, Ok, collapsible = true) { c, d -> DueRow(st, c, d, DueState.PAID) }
+            DueGroup("Paid", paidList, Ok) { c, d -> DueRow(st, c, d, DueState.PAID) }
             Muted2Hint()
             Spacer(Modifier.height(4.dp))
         }
