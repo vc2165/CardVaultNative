@@ -311,8 +311,11 @@ private fun DueRow(st: AppState, c: Card, d: java.time.LocalDate, state: DueStat
         DueState.NOT_BILLED -> "Bill ${bill?.let { fmtDate(it) } ?: ""} · due ${fmtDate(d)}"
         DueState.PAID -> "Next due ${occurrence(c.dueDay, 1)?.let { fmtDate(it) } ?: ""}"
     }
+    // each card sits in its own light box, so the cards are clearly separated
     Row(
-        Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(12.dp)).border(1.dp, Line, RoundedCornerShape(12.dp))
+            .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
